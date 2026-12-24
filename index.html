@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'unsafe-inline'; media-src 'self' data: blob:; img-src data: blob:; connect-src 'self' blob:; worker-src 'self' blob:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#01060d">
+<title>一封圣诞邀请函 · A Little Christmas Signal</title>
+<style>
+body{margin:0;background:#01050c;color:#eaf5e9;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+#gate{height:100vh;height:100dvh;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;background:radial-gradient(ellipse at center,#092b31,#020a14 69%)}
+#gate svg{width:96px;stroke:#ffd885;stroke-width:1.25;fill:none;stroke-linejoin:round;filter:drop-shadow(0 0 13px #ffcc6585);margin-bottom:22px}
+#gate h1{font-size:18px;font-weight:500;letter-spacing:.16em}#gate p{color:#a4ccc4;font-size:14px;max-width:270px;line-height:1.85}
+#gate button{background:#122b2e;border:1px solid #e6c577;color:#ffdf97;padding:10px 22px;border-radius:60px;cursor:pointer;font-size:15px}
+</style></head>
+<body><main id="gate">
+<svg viewBox="0 0 100 90" aria-hidden="true"><rect x="6" y="24" width="88" height="57" rx="3"/><path d="m6 25 44 31 44-31M6 80l34-31m20 0 34 31"/><circle cx="50" cy="55" r="7" fill="#a42740"/><path d="M50 2v14M43 9h14M22 11v7m-3-3h6m50-5v7m-4-3h8"/></svg>
+<h1 id="greeting">一封圣诞邀请函</h1>
+<p id="detail" role="status">正在准备圣诞惊喜…</p><button id="reload" hidden>重新打开</button>
+<noscript>请开启 JavaScript 后再打开贺卡。</noscript></main>
+<script>
+(async()=>{
+ const heading=document.getElementById('greeting'),note=document.getElementById('detail'),retry=document.getElementById('reload');
+ function locked(){heading.textContent='需要完整的邀请链接';note.textContent='请回到微信，从原消息打开完整链接。如果仍然看不到，试试复制整条链接到浏览器打开。'}
+ const value=location.hash.slice(1);
+ window.addEventListener('hashchange',()=>location.reload());
+ if(!/^[A-Za-z0-9_-]{43}$/.test(value))return locked();
+ if(!window.crypto?.subtle){note.textContent='这个浏览器无法解锁贺卡。请用系统浏览器打开完整链接。';return}
+ let bytes;
+ try{
+  const res=await fetch('./card.bin?v=f97c70a496d1',{credentials:'omit',cache:'no-store'});
+  if(!res.ok)throw Error();
+  bytes=new Uint8Array(await res.arrayBuffer());
+ }catch{note.textContent='暂时没能载入贺卡，请检查网络后重试。';retry.hidden=false;retry.onclick=()=>location.reload();return}
+ let html;
+ try{
+  const raw=Uint8Array.from(atob(value.replace(/-/g,'+').replace(/_/g,'/')+'='),x=>x.charCodeAt(0));
+  const k=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
+  const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},k,bytes.slice(12));
+  html=new TextDecoder().decode(plain);
+ }catch{return locked()}
+ const template=document.createElement('template');template.innerHTML=html;
+ const root=template.content;
+ const main=root.querySelector('script[data-main]');
+ const start=document.createElement('script');start.textContent=main.textContent;main.remove();
+ document.head.append(root.querySelector('style'));
+ document.body.replaceChildren(root);
+ document.body.append(start);
+})();
+</script>
+</body>
+</html>
